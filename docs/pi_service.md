@@ -96,15 +96,57 @@ gh api /user/packages/container/proflame2-remote/versions \
 
 ## First test on the Pi
 
-Follow steps 3-5 of [notes.md](notes.md), using MQTT instead of the serial monitor. Stay
-beside the fireplace with the real remote in your hand.
+In this order. Parts A and B use a made-up serial that the fireplace should ignore, so every
+failure case is checked before a real flame. Stay beside the fireplace anyway, with the real
+remote in your hand and a working CO detector nearby: we haven't proved that it ignores them.
+
+Keep these two open on a laptop:
 
 ```bash
 mosquitto_sub -h <pi> -u homeassistant -P '<password>' -t 'home/fireplace/#' -v
-mosquitto_pub -h <pi> -u homeassistant -P '<password>' -t home/fireplace/set -m '{"power":true,"flame":1}'
-mosquitto_pub -h <pi> -u homeassistant -P '<password>' -t home/fireplace/set -m '{"power":false}'
+rtl_433 -f 315M -R 207 -M level -F json     # with the RTL-SDR
 ```
 
-Unlike the serial sketch, the service has no test-serial command. To check frames off the
-air without the fireplace reacting, run it with a different `PROFLAME2_SERIAL` for that test,
-and read them with `rtl_433 -f 315M -R 207 -F json`.
+### A. Radio and Home Assistant, test serial
+
+1. On the Pi, `uname -m` says `aarch64`, and the GPIO header is free. Wire the CC1101 from
+   [wiring.md](wiring.md#raspberry-pi).
+2. Deploy with the serial set to `123456` and `proflame2_fireplace_auto_off_minutes=2`. With
+   the AWX template, set the serial on the credential, because it wins over launch variables.
+3. The log says `CC1101 found` and `MQTT connected`.
+4. Connect HA ([home_assistant.md](home_assistant.md)). **Fireplace** appears, and **Radio
+   problem** is off.
+5. Turn **Power** on in HA. rtl_433 shows `id` 1193046 with `power` 1, and the fireplace does
+   nothing. Turn it off: rtl_433 shows `power` 0 three times.
+
+### B. Failure cases, test serial
+
+Turn **Power** on before each one.
+
+| Do this | Expect |
+| --- | --- |
+| Wait 2 minutes | Three offs, and HA shows it off. |
+| Unplug the Pi's network, then wait 2 minutes | HA shows it unavailable. Three offs still go out on time. |
+| `docker restart proflame2d-mosquitto` | It reconnects by itself. Nothing is sent, and the timer keeps its end time. |
+| `docker restart proflame2d` | Three offs before it stops, and nothing when it starts. |
+| `sudo reboot` | The same. |
+| Pull the Pi's power, wait 3 minutes, plug it back in | **Nothing goes out while it's down.** Three offs once it's back and has the time. |
+| Publish `{"power":true}` to `home/fireplace/set` with `-r` | Refused on `home/fireplace/error`. Clear it with an empty retained message. |
+
+A Pi without a clock battery can start with an old time. The timer then runs longer than it
+should after a power cut, though never more than one full timer.
+
+### C. Real fire, real serial
+
+1. Deploy with the real serial, still with 2 minutes. Send off first: nothing should happen.
+2. Set **Flame** to 1, then turn **Power** on. It lights. Turn it off, and it goes out. If it
+   doesn't, use the real remote and stop here.
+3. Let the 2-minute timer put it out.
+4. Light it and run `docker restart proflame2d`. It goes out.
+5. Light it and pull the Pi's power. **It keeps burning**, so put it out with the real remote.
+6. Turn it on and off 10 times with the Pi in its final place. Every one has to work. If any
+   miss, move the antenna before trying `mid` power.
+7. Try each flame level, the fan, the light and the front burner.
+8. Deploy with the auto-off time you want to live with.
+
+If the fireplace ignores the frames, work through step 4 of [notes.md](notes.md).

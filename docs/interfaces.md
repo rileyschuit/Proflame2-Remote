@@ -76,9 +76,11 @@ announces itself to Home Assistant; see [home_assistant.md](home_assistant.md).
 ## Safety behaviour
 
 - **Auto-off:** power turns off after 240 minutes by default, 720 at most. It runs on the
-  device, so it works with the network down. Changing levels doesn't extend it. A timed off
-  is sent 3 times, since nothing confirms it arrived.
-- **Failed sends:** if the radio refuses an off frame, it keeps retrying every 2 s.
+  device, so it works with the network down. Changing levels doesn't extend it.
+- **Every off is sent 3 times,** about 2 s apart, whether it came from a command or the
+  timer, since nothing confirms it arrived. Turning the power back on cancels the repeats.
+- **Failed sends:** if the radio refuses an off frame, it keeps retrying every 2 s until
+  3 have gone out.
 - **Reboot, ESP32-S3:** nothing is sent at boot. State is saved in flash, and a fireplace
   that was on gets a fresh timer. Repeated reboots would keep restarting that timer.
 - **Reset, Uno:** state and timer are lost, and opening the serial port resets a Uno. The

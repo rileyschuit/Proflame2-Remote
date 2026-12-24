@@ -8,7 +8,7 @@ namespace {
 
 const uint32_t kMinSendGapMs = 500;      // a burst is on air for about 400 ms
 const uint32_t kOffResendGapMs = 2000;
-const uint8_t kOffResends = 2;  // there is no ACK path yet, so repeat the timed off
+const uint8_t kOffResends = 2;  // there is no ACK path yet, so send every off three times
 
 bool setLevel(uint8_t& field, int value) {
   if (value < 0 || value > kMaxLevel) return false;
@@ -66,7 +66,8 @@ void Controller::commit(const FireplaceState& next, uint32_t nowMs) {
   if (!next.power) timerRunning_ = false;
   // A real fireplace must hear this off, even if a test serial was left set.
   if (state_.power && !next.power) useRealSerial();
-  else offResends_ = 0;
+  // Once we say off the timer is gone, so a lost frame would leave the fire burning.
+  offResends_ = next.power ? 0 : kOffResends;
   state_ = next;
   dirty_ = true;
 }
@@ -99,15 +100,14 @@ bool Controller::send(uint32_t nowMs) {
   lastTransmitOk_ = transmit_(burst, kBurstBytes);
   lastSendMs_ = nowMs;
   sentOnce_ = true;
-  // The radio refused an off frame: keep trying, tick() paces the retries.
-  if (!lastTransmitOk_ && !state_.power && offResends_ == 0) offResends_ = 1;
+  // The radio refused an off frame, so start its three sends over. tick() paces them.
+  if (!lastTransmitOk_ && !state_.power) offResends_ = kOffResends + 1;
   return lastTransmitOk_;
 }
 
 bool Controller::tick(uint32_t nowMs) {
   if (timerRunning_ && autoOffRemainingMs(nowMs) == 0) {
     off(nowMs);
-    offResends_ = kOffResends;
   }
 
   const uint32_t sinceSend = nowMs - lastSendMs_;

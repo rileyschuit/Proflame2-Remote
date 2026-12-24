@@ -25,13 +25,10 @@ don't forward port 1883.
 
 ## 2. Let HA reach the Pi
 
-HA runs in the cluster, and the `home` namespace's network policy blocks private addresses
-by default. It needs a rule allowing the Pi on TCP 1883, in
-`clusters/production/home/networkpolicy.yml` in `kubernetes_flux`. Then:
-
-```bash
-flux reconcile kustomization flux-system --with-source
-```
+HA runs in the cluster with `hostNetwork: true`, so the `home` namespace's network policies
+don't apply to it, and it only needs a route from the nodes to the Pi on TCP 1883. If that
+ever changes, `clusters/production/home/networkpolicy.yml` in `kubernetes_flux` has to allow
+the Pi's address. Check that the address there is right before relying on it.
 
 ## 3. Add the MQTT integration
 

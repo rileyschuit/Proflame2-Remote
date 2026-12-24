@@ -195,6 +195,17 @@ def test_stopping_with_the_fire_on_turns_it_off_first(start, watcher, tmp_path):
     assert saved.power is False
 
 
+def test_stopping_right_after_an_off_still_sends_the_repeats(start, watcher):
+    service = start()
+    assert wait_for(lambda: watcher.messages.get(f"{BASE}/availability") == "online")
+    watcher.publish(f"{BASE}/set", '{"power": true}')
+    assert wait_for(lambda: len(service.radio.sent) == 1)
+    watcher.publish(f"{BASE}/set", '{"power": false}')
+    assert wait_for(lambda: len(service.radio.sent) == 2)
+    service.stop()
+    assert service.radio.sent.count(burst_for(State(power=False))) == 3
+
+
 def test_stopping_with_the_fire_off_sends_nothing(start, watcher):
     service = start()
     assert wait_for(lambda: watcher.messages.get(f"{BASE}/availability") == "online")

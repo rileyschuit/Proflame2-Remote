@@ -70,6 +70,31 @@ def test_auto_off_turns_it_off_and_repeats_the_frame(controller, radio, clock):
     assert radio.sent[1:] == [burst_for(controller.state)] * 3
 
 
+def test_every_off_is_repeated_because_nothing_confirms_it(controller, radio, clock):
+    controller.commit(apply_fields(controller.state, {"power": True}))
+    run(controller, clock, 1)
+    controller.commit(apply_fields(controller.state, {"power": False}))
+    run(controller, clock, 10)
+    assert radio.sent[1:] == [burst_for(controller.state)] * 3
+
+
+def test_off_can_be_sent_again_when_it_already_says_off(controller, radio, clock):
+    controller.commit(apply_fields(controller.state, {"power": False}))
+    run(controller, clock, 10)
+    assert radio.sent == [burst_for(controller.state)] * 3
+
+
+def test_turning_it_back_on_cancels_the_repeats(controller, radio, clock):
+    controller.commit(apply_fields(controller.state, {"power": True}))
+    run(controller, clock, 1)
+    controller.off()
+    run(controller, clock, 1)
+    controller.commit(apply_fields(controller.state, {"power": True}))
+    run(controller, clock, 10)
+    assert radio.sent[-1] == burst_for(controller.state)
+    assert len(radio.sent) == 3
+
+
 def test_changing_levels_does_not_extend_the_timer(controller, clock):
     controller.commit(apply_fields(controller.state, {"power": True}))
     run(controller, clock, 300)
@@ -87,10 +112,10 @@ def test_a_refused_off_keeps_retrying_until_it_goes_out(controller, radio, clock
     assert attempts >= 3
     assert controller.pending is True
     radio.ok = True
-    run(controller, clock, 3)
+    # Failed sends don't count: it still goes out three times once the radio is back.
+    run(controller, clock, 20)
     assert controller.pending is False
-    run(controller, clock, 10)
-    assert len(radio.sent) == attempts + 1
+    assert len(radio.sent) == attempts + 3
 
 
 def test_restore_does_not_transmit(controller, radio, clock):

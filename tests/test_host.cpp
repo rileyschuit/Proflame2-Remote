@@ -211,6 +211,32 @@ static void testOffStopsTimerAndCoalesces() {
   assert(c.autoOffRemainingMs(600) == 0);
 }
 
+static void testEveryOffIsRepeated() {
+  resetRadio();
+  Controller c(kRiley, fakeTransmit);
+  FireplaceState s = kBootState;
+  s.power = true;
+  c.commit(s, 0);
+  c.tick(0);
+  c.off(1000);
+  for (uint32_t t = 1000; t < 20000; t += 100) c.tick(t);
+  assert(sends == 4 && lastBurstHasPower(false));
+}
+
+static void testTurningItBackOnCancelsTheRepeats() {
+  resetRadio();
+  Controller c(kRiley, fakeTransmit);
+  FireplaceState s = kBootState;
+  s.power = true;
+  c.commit(s, 0);
+  c.tick(0);
+  c.off(1000);
+  c.tick(1000);
+  c.commit(s, 1600);
+  for (uint32_t t = 1600; t < 20000; t += 100) c.tick(t);
+  assert(sends == 3 && lastBurstHasPower(true));
+}
+
 static void testTimerRange() {
   Controller c(kRiley, fakeTransmit);
   assert(!c.setAutoOffMinutes(0, 0));
@@ -271,11 +297,11 @@ static void testFailedOffKeepsRetrying() {
   for (uint32_t t = 1000; t < 11000; t += 100) c.tick(t);
   assert(sends >= afterFirstOff + 4);
   radioWorks = true;
-  for (uint32_t t = 11000; t < 14000; t += 100) c.tick(t);
+  const int whenRadioCameBack = sends;
+  for (uint32_t t = 11000; t < 30000; t += 100) c.tick(t);
   assert(c.lastTransmitOk());
-  const int settled = sends;
-  for (uint32_t t = 14000; t < 30000; t += 100) c.tick(t);
-  assert(sends == settled);
+  // Failed sends don't count: it still goes out three times.
+  assert(sends == whenRadioCameBack + 3);
 }
 
 int main() {
@@ -291,6 +317,8 @@ int main() {
   testTimerSurvivesMillisRollover();
   testLevelChangeDoesNotExtendTimer();
   testOffStopsTimerAndCoalesces();
+  testEveryOffIsRepeated();
+  testTurningItBackOnCancelsTheRepeats();
   testTimerRange();
   testFailureIsReported();
   testTestSerialAndBack();
