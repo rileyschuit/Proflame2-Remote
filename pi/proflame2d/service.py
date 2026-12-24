@@ -210,7 +210,9 @@ class Service:
         # Nothing runs the auto-off timer once this exits, so don't leave a fire burning.
         if self._controller.state.power:
             log.warning("stopping with the fireplace on: turning it off first")
-            self._controller.off_with_resends()
+            self._controller.off()
+        # Also finishes the repeats of an off that was sent just before the stop.
+        if self._controller.pending:
             deadline = time.monotonic() + _SHUTDOWN_S
             while self._controller.pending and time.monotonic() < deadline:
                 self._controller.tick()

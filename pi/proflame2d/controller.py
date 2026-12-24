@@ -13,7 +13,7 @@ MAX_AUTO_OFF_MINUTES = 720
 
 _MIN_SEND_GAP_S = 0.5  # a burst is on air for about 400 ms
 _OFF_RESEND_GAP_S = 2.0
-_OFF_RESENDS = 2  # there is no ACK path yet, so repeat a timed off
+_OFF_RESENDS = 2  # there is no ACK path yet, so send every off three times
 
 _LEVELS = ("flame", "fan", "light")
 _SWITCHES = ("power", "front", "aux", "pilot")
@@ -84,18 +84,13 @@ class Controller:
             self._deadline = self._clock() + self._auto_off_s
         if not next_state.power:
             self._deadline = None
-        if not (self.state.power and not next_state.power):
-            self._off_resends = 0
+        # Once we say off the timer is gone, so a lost frame would leave the fire burning.
+        self._off_resends = 0 if next_state.power else _OFF_RESENDS
         self.state = next_state
         self._dirty = True
 
     def off(self) -> None:
         self.commit(replace(self.state, power=False))
-
-    def off_with_resends(self) -> None:
-        """An off nobody is around to check: send it more than once."""
-        self.off()
-        self._off_resends = _OFF_RESENDS
 
     def remaining_s(self) -> float:
         if self._deadline is None:
@@ -109,7 +104,7 @@ class Controller:
     def tick(self) -> bool:
         """Call often. Sends pending frames and enforces the timer. True if it tried to send."""
         if self._deadline is not None and self.remaining_s() == 0.0:
-            self.off_with_resends()
+            self.off()
 
         now = self._clock()
         since_send = now - self._last_send
@@ -128,6 +123,6 @@ class Controller:
         self.last_transmit_ok = self._transmit(burst)
         self._last_send = now
         self._sent_once = True
-        # The radio refused an off frame: keep trying, tick() paces the retries.
-        if not self.last_transmit_ok and not self.state.power and self._off_resends == 0:
-            self._off_resends = 1
+        # The radio refused an off frame, so start its three sends over. tick() paces them.
+        if not self.last_transmit_ok and not self.state.power:
+            self._off_resends = _OFF_RESENDS + 1
