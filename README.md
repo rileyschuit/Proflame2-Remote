@@ -47,7 +47,7 @@ You only need one build. The ESP32-S3 is the easiest to test with, because it ha
 console for setting levels by hand. The Pi is the final build and needs no level shifter
 either, but it has no serial console: you drive it over MQTT.
 
-### Both builds
+### All builds
 
 | Have | Qty | Part | Notes |
 | --- | --- | --- | --- |
