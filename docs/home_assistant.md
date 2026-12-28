@@ -39,8 +39,9 @@ MQTT is set up in the UI and stored in HA's `.storage`, so it isn't in the `HASS
    vault.
 3. Leave discovery on, with the prefix `homeassistant`.
 
-If you already have an MQTT integration on another broker, HA only supports one. In that
-case, tell the role to use that broker instead (`proflame2_fireplace_broker_enabled: false`).
+HA only supports one MQTT broker. If you already have one, tell the role to use that broker
+instead (`proflame2_fireplace_broker_enabled: false`). The Zigbee2MQTT playbook starts one by
+default, also on port 1883, so the two can't run on the same Pi.
 
 ## 4. Check the device
 
@@ -72,9 +73,9 @@ mosquitto_sub -h <pi> -u homeassistant -P '<password>' -t 'homeassistant/+/profl
 
 ## 5. Automations
 
-These go in `automations.yaml` in the `HASS` repo, because automations edited in the UI are
-lost when the pod restarts and resets to Git. Check the entity IDs on your device page first:
-these are what I expect HA to name them, not ones I've seen.
+Create these in the HA UI or put them in `automations.yaml` in the `HASS` repo. Either way
+they end up in Git, because UI edits are committed to the repo every hour. Check the entity IDs
+on your device page first: these are what I expect HA to name them, not ones I've seen.
 
 ```yaml
 - alias: Fireplace off when nobody's home
